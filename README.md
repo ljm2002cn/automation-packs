@@ -1,25 +1,36 @@
-# Spreadsheet automation packs — free CSV cleanup demo + ready-to-import workflows
+# Spreadsheet automation packs — free CSV tools + ready-to-import workflows
 
-**A free, working CSV dedupe tool you can run in one command — and the paid packs it was trimmed from: n8n workflows, a Google Apps Script report, and a double-click Python cleaner.**
+**Three free, working command-line CSV tools (diff, merge, dedupe) you run in one command — and the paid packs they were trimmed from: n8n workflows, a Google Apps Script report, and a double-click Python cleaner.**
 
-![CSV tool run](docs/screenshots/03-csv-tool-run.png)
+| Free tool | What it does |
+|---|---|
+| [csv-diff](free-tools/csv-diff) | Diff two CSV files by a key column: rows on one side only + every changed cell, matched by key not position. |
+| [csv-merge](free-tools/csv-merge) | Merge several CSV files into one table, aligning columns by header name and tagging each row with its source file. |
+| [dedupe-csv](free-tools/dedupe-csv) | Trim, drop blank rows and remove duplicate rows by a key column in one CSV file. |
 
-## Try the free tool (no install, stdlib only)
+All three are standard-library Python, no install, run offline.
+
+Tool pages: [excel-tool (browser-based CSV merge)](https://ljm2002cn.github.io/ocl12-pages/excel-tool.html) · [dedupe-csv](https://ljm2002cn.github.io/automation-packs/dedupe-csv.html) · [csv-merge](https://ljm2002cn.github.io/automation-packs/csv-merge.html) · [csv-diff](https://ljm2002cn.github.io/automation-packs/csv-diff.html).
+
+![csv-merge run](docs/screenshots/04-csv-merge-run.png)
+
+## Try a free tool (no install, stdlib only)
 
 ```bash
 git clone https://github.com/ljm2002cn/automation-packs.git
-cd automation-packs/free-tools/dedupe-csv
-python3 dedupe_csv.py sample/orders.csv --key "Order ID"
+cd automation-packs/free-tools/csv-merge
+python3 csv_merge.py sample/inbox/ --key "Order ID" --out sample/merged.csv
 ```
 
-It trims stray whitespace, drops blank rows, removes duplicate rows by a key column
-(keep first, or `--keep-last`), and writes a cleaned CSV. Sample in → out: 8 rows in,
-1 blank dropped, 2 duplicates removed, 5 clean rows out. Works offline; Python 3.8+.
+Sample: 3 files with different column order and an extra column → one table with 5
+aligned columns, 1 duplicate Order ID removed, 7 rows out, each tagged with its source file.
+Works offline; Python 3.8+.
 
 ## What the paid packs add
 
-The free tool only cleans **one** file. The packs below are the full jobs — merge many
-files, align headers, normalize numbers and dates, flag what needs a human decision:
+The free tools cover one clean, one merge, or one diff. The packs are the full jobs —
+normalize numbers and dates, write a change log, send a schedule, flag what needs a
+human decision:
 
 | Pack | What it is | Price |
 |---|---|---|
