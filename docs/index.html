@@ -36,8 +36,8 @@ footer{padding:32px 0 56px;color:var(--mut);font-size:14px}
   <h1>Free CSV dedupe tool. Paid packs for the rest of the job.</h1>
   <p class="lead">Run a working CSV cleaner in one command — then, if you need multi-file merge,
   header alignment, and a daily email, the packs below do that inside your own accounts.</p>
-  <a class="btn" href="https://github.com/ljm2002cn/automation-packs">Get the free tool on GitHub</a>
-  <a class="btn alt" href="dedupe-csv.html">About the free tool</a>
+  <a class="btn" href="https://github.com/ljm2002cn/automation-packs">Get the free tools on GitHub</a>
+  <a class="btn alt" href="#tools">3 free command-line tools</a>
   <a class="btn alt" href="#packs">See the packs</a>
 </header>
 
@@ -48,6 +48,28 @@ cd automation-packs/free-tools/dedupe-csv
 python3 dedupe_csv.py sample/orders.csv --key "Order ID"</code></pre>
   <img class="shot" src="screenshots/03-csv-tool-run.png" alt="Terminal output of the free dedupe tool: 8 rows in, 1 blank dropped, 2 duplicates removed, 5 rows out">
   <p class="cap">Real output on the bundled sample: whitespace trimmed, blank row dropped, duplicates removed by key.</p>
+</section>
+
+<section id="tools">
+  <h2>Three free command-line tools</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>csv-diff</h3>
+      <p>Diff two CSV files by a key column: rows on one side only and every changed cell, matched by key not by position.</p>
+      <a href="csv-diff.html">csv-diff &rarr;</a>
+    </div>
+    <div class="card">
+      <h3>csv-merge</h3>
+      <p>Merge several CSV files into one table, aligning columns by header name and tagging each row with its source file.</p>
+      <a href="csv-merge.html">csv-merge &rarr;</a>
+    </div>
+    <div class="card">
+      <h3>dedupe-csv</h3>
+      <p>Trim, drop blank rows and remove duplicate rows by a key column in one CSV file.</p>
+      <a href="dedupe-csv.html">dedupe-csv &rarr;</a>
+    </div>
+  </div>
+  <p class="cap" style="margin-top:14px">All three are standard-library Python, no pip install, MIT licensed. Run them offline.</p>
 </section>
 
 <section id="packs">

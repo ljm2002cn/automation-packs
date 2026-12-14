@@ -1,0 +1,4 @@
+Country,Order ID,Customer,Amount,Tax
+US,1004,Katherine Johnson,310.25,24.82
+NL,1005,Edsger Dijkstra,77.00,6.16
+GB,1003,Alan Turing,42.00,3.36

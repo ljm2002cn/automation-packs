@@ -1,0 +1,5 @@
+﻿Order ID,status,column,left_value,right_value
+1008,only_in_left,,,
+1006,only_in_right,,,
+1001,changed,Amount,120.00,125.00
+1002,changed,Country,US,CA
