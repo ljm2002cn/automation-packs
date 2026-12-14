@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>excel-csv-mcp — local MCP server for CSV and Excel cleanup (Python, stdio)</title>
+<meta name="description" content="Free local stdio MCP server (Python stdlib + openpyxl) to merge CSVs, clean XLSX workbooks, and reconcile two tables by ID without uploading files.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/excel-csv-mcp.html">
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:56px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:36px;line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:18px;color:var(--mut);max-width:700px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+h2{font-size:23px;margin:0 0 12px}
+pre{background:#0e1116;color:#e6edf3;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:14px}
+.cap{color:var(--mut);font-size:14px}
+a{color:#2f6bff}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>excel-csv-mcp — local MCP server for CSV and Excel cleanup</h1>
+  <p class="lead">A local stdio Model Context Protocol (MCP) server built with Python stdlib + <code>openpyxl</code> (no pandas). Gives Claude Desktop or Cursor three local spreadsheet tools: merge CSVs, clean XLSX workbooks, and reconcile two tables by ID. Nothing is uploaded.</p>
+</header>
+
+<section>
+  <h2>Install &amp; run in one command</h2>
+<pre><code>uvx --from git+https://github.com/ljm2002cn/excel-csv-mcp excel-csv-mcp</code></pre>
+  <p class="cap">Or with pipx: <code>pipx run --spec git+https://github.com/ljm2002cn/excel-csv-mcp excel-csv-mcp</code> · Source: <a href="https://github.com/ljm2002cn/excel-csv-mcp">github.com/ljm2002cn/excel-csv-mcp</a> (MIT).</p>
+</section>
+
+<section>
+  <h2>Three MCP tools included</h2>
+  <table>
+    <tr><th>Tool</th><th>What it does</th></tr>
+    <tr><td><code>merge_csv</code></td><td>Aligns columns by header name across CSVs, deduplicates by key, and records <code>source_file</code>.</td></tr>
+    <tr><td><code>clean_xlsx</code></td><td>Trims whitespace/invisible chars, normalizes unambiguous dates to <code>YYYY-MM-DD</code>, and converts text-stored numbers.</td></tr>
+    <tr><td><code>diff_tables</code></td><td>Matches two CSV/XLSX tables by ID and outputs changed cells, missing rows, and numeric deltas.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Directory listing</h2>
+  <p><a href="https://glama.ai/mcp/servers/ljm2002cn/excel-csv-mcp"><img width="380" height="200" src="https://glama.ai/mcp/servers/ljm2002cn/excel-csv-mcp/badge" alt="excel-csv-mcp MCP server" /></a></p>
+</section>
+
+<footer>
+  <p><a href="https://ljm2002cn.github.io/automation-packs/">← Back to Automation Packs home</a> · <a href="https://github.com/ljm2002cn/excel-csv-mcp">GitHub Repository</a></p>
+</footer>
+</div>
+</body>
+</html>
