@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLOOKUP not working? #N/A, #REF! and wrong-match fixes for real spreadsheets</title>
+<meta name="description" content="VLOOKUP still broken after trying TRIM? The fixes for #N/A, #REF!, #VALUE! and silently wrong matches when your data came from a CSV export, plus what to clean before you import.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/vlookup-not-working-fixes.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why is my VLOOKUP not working when the value is clearly there?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The two cells are not the same string. After a CSV import the usual culprits are a trailing space, a non-breaking space (CHAR(160)) from a web page or ERP export, an ID stored as text on one side and as a number on the other, or a key that was lowercased by one system and not the other. Compare =LEN(A2) and =CODE(RIGHT(A2,1)) on both cells before touching the formula."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do I get #REF! instead of #N/A?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "#REF! is a different problem: the column index is larger than the number of columns in your table array, or the referenced range was deleted or moved. Count the columns in the lookup range and make sure the third argument does not exceed that number. #N/A means not found; #REF! means the reference itself is broken."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does VLOOKUP return the wrong row's value without any error?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The fourth argument is missing, so Excel defaults to approximate match (TRUE). Approximate match on an unsorted first column returns the nearest value below your key, which looks plausible and is wrong. Always pass FALSE or 0 for exact match on IDs, SKUs and emails."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What should I clean in a CSV before importing it, so lookups work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Trim leading and trailing spaces, replace CHAR(160) with a normal space, remove control characters with CLEAN, standardise case and full-width characters, and force identifier columns to text so leading zeros survive. Doing this before import is cheaper than debugging #N/A across a dozen sheets afterwards."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I use VLOOKUP, XLOOKUP or INDEX/MATCH?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "XLOOKUP if you have Excel 365 or Google Sheets: it defaults to exact match, can return a column to the left, and lets you specify a not-found value. Otherwise INDEX/MATCH, which also works both directions. Keep VLOOKUP only for existing sheets you do not want to rewrite."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#f6f8fa}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+.cta{background:#0e1116;color:#fff;border-radius:12px;padding:22px 24px;margin:26px 0 0}
+.cta p{margin:0 0 12px;color:#c9d1d9}
+.cta a{color:#7fb0ff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>VLOOKUP not working: #N/A, #REF! and silently wrong matches</h1>
+  <p class="lead">Three different failures, three different causes. Identify which one you have before changing the formula — the fix for one does nothing for the others.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Decide which error you actually have. <code>#N/A</code> = the key was not found &mdash; usually a hidden character, a text-vs-number mismatch, or a lowercased key from a CSV export. <code>#REF!</code> = the formula itself is broken &mdash; the column index exceeds your table width, or the range was deleted. <strong>No error but a wrong value</strong> = the fourth argument is missing, so you are on approximate match. Only <code>#N/A</code> is a data problem; the other two are formula problems.
+</div>
+
+<section>
+  <h2>Diagnose with two cells before you edit anything</h2>
+  <p>Put both cells side by side and ask the sheet, not your eyes:</p>
+  <table>
+    <tr><th>Test</th><th>Formula</th><th>What it tells you</th></tr>
+    <tr><td>Length</td><td><code>=LEN(A2)</code> vs <code>=LEN(Sheet2!A2)</code></td><td>Different lengths mean hidden characters.</td></tr>
+    <tr><td>Last byte</td><td><code>=CODE(RIGHT(A2,1))</code></td><td>160 instead of 32 = non-breaking space.</td></tr>
+    <tr><td>Type</td><td><code>=ISNUMBER(A2)</code> on both</td><td>TRUE vs FALSE = text/number mismatch.</td></tr>
+    <tr><td>Equality</td><td><code>=A2=Sheet2!A2</code></td><td>FALSE while looking identical confirms a data difference.</td></tr>
+  </table>
+  <p>If all four tests say the cells match and you still get <code>#N/A</code>, the key is not in the range at all — check for a filter hiding rows or a range that stops early.</p>
+</section>
+
+<section>
+  <h2>Cause 1 — <code>#N/A</code>: hidden characters from a CSV or web export</h2>
+  <p>This is the most common case, and it is the one <code>TRIM()</code> alone does not fix.</p>
+  <div class="cause">
+    <h3>Non-breaking spaces (<code>CHAR(160)</code>)</h3>
+    <p><strong>Symptom:</strong> you ran <code>TRIM()</code> and the cell still will not match.</p>
+    <p><strong>Why:</strong> <code>TRIM()</code> removes ASCII space (<code>CHAR(32)</code>) and collapses runs of spaces, but leaves <code>CHAR(160)</code> untouched. Web pages, ERP exports and copy-paste from a dashboard all introduce it.</p>
+    <p><strong>Fix:</strong> replace it before trimming.</p>
+<pre><code>=VLOOKUP(TRIM(SUBSTITUTE(A2,CHAR(160)," ")), Sheet2!$A$2:$D$200, 3, FALSE)</code></pre>
+  </div>
+  <div class="cause">
+    <h3>IDs stored as text on one side, number on the other</h3>
+    <p><strong>Symptom:</strong> one column is left-aligned and shows a green warning triangle; the other is right-aligned.</p>
+    <p><strong>Fix:</strong> coerce explicitly. Numbers: <code>VALUE()</code>. Identifiers where leading zeros matter: <code>TEXT(A2,"00000")</code> on both sides.</p>
+<pre><code>=IFERROR(VLOOKUP(VALUE(A2),Sheet2!$A$2:$D$200,3,FALSE),
+          VLOOKUP(TEXT(A2,"0"),Sheet2!$A$2:$D$200,3,FALSE))</code></pre>
+  </div>
+  <div class="cause">
+    <h3>Case and full-width characters</h3>
+    <p><strong>Symptom:</strong> <code>so-1004</code> will not find <code>SO-1004</code>, or a copy from a Chinese-locale system contains full-width letters.</p>
+    <p><strong>Fix:</strong> normalise both key columns once, rather than wrapping the formula:</p>
+<pre><code>=UPPER(TRIM(SUBSTITUTE(A2,CHAR(160)," ")))</code></pre>
+  </div>
+</section>
+
+<section>
+  <h2>Cause 2 — <code>#REF!</code>: the formula, not the data</h2>
+  <p><code>#REF!</code> never means "not found". It means a reference is invalid:</p>
+  <table>
+    <tr><th>Trigger</th><th>Check</th><th>Fix</th></tr>
+    <tr><td>Column index too large</td><td><code>VLOOKUP(k, A2:D200, 7, FALSE)</code> on a 4-column range</td><td>Index must be &le; the range width</td></tr>
+    <tr><td>Range deleted or moved</td><td>Red <code>#REF!</code> inside the formula bar</td><td>Re-point the range; re-apply <code>$</code> locks</td></tr>
+    <tr><td>Sheet renamed or deleted</td><td>Sheet name in formula shows <code>#REF!</code></td><td>Fix the sheet reference</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Cause 3 — no error, wrong value: approximate match</h2>
+  <p>The fourth argument defaults to <code>TRUE</code> (approximate). On an unsorted text column that returns the nearest value <em>below</em> your key — a plausible-looking number from the wrong row.</p>
+<pre><code>=VLOOKUP(A2, Sheet2!$A$2:$D$200, 3, FALSE)
+' 4th argument FALSE = exact match. Never omit it.</code></pre>
+  <p>This is the most expensive failure of the three because it produces no warning at all.</p>
+</section>
+
+<section>
+  <h2>Clean the CSV before import, not the formulas after</h2>
+  <p>Every <code>#N/A</code> above is a data-cleanliness problem wearing a formula costume. If you fix the import once, the lookups work everywhere:</p>
+  <p><strong>1.</strong> Trim spaces and replace <code>CHAR(160)</code>. <strong>2.</strong> Remove control characters with <code>CLEAN</code>. <strong>3.</strong> Standardise case and full-width characters. <strong>4.</strong> Force identifier columns to text so leading zeros survive. <strong>5.</strong> De-duplicate the key column so a lookup cannot hit two rows.</p>
+  <p>Step 5 matters more than it looks: if the key appears twice, <code>VLOOKUP</code> silently returns the first match, which may be the wrong record.</p>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>Why is my VLOOKUP not working when the value is clearly there?</h3>
+  <p>The cells are not identical: trailing spaces, <code>CHAR(160)</code>, text-vs-number, or a case difference. Test with <code>LEN</code>, <code>CODE</code>, <code>ISNUMBER</code> and <code>=A2=Sheet2!A2</code>.</p>
+  <h3>Why do I get #REF! instead of #N/A?</h3>
+  <p><code>#REF!</code> means a broken reference — column index beyond the table width, or a deleted range. <code>#N/A</code> means the key was not found.</p>
+  <h3>Why does VLOOKUP return the wrong row's value without any error?</h3>
+  <p>The fourth argument is missing, so it is on approximate match. Pass <code>FALSE</code> for exact match.</p>
+  <h3>What should I clean in a CSV before importing it, so lookups work?</h3>
+  <p>Trim spaces, replace <code>CHAR(160)</code>, <code>CLEAN</code> control characters, standardise case and full-width characters, keep ID columns as text, and de-duplicate the key.</p>
+  <h3>Should I use VLOOKUP, XLOOKUP or INDEX/MATCH?</h3>
+  <p><code>XLOOKUP</code> if available (exact match by default, returns either direction). Otherwise <code>INDEX/MATCH</code>. Keep <code>VLOOKUP</code> only in sheets you do not want to rewrite.</p>
+</section>
+
+<div class="cta">
+  <p>If the <code>#N/A</code>s come from CSVs piling up every month: <strong>Spreadsheet Cleanup Toolkit</strong> is a script plus worked workbooks that merge, de-duplicate and reconcile your exports — every run writes its own notes sheet recording the de-dupe key, rows in, rows out and which duplicate was kept, so you can show why a row disappeared.</p>
+  <p><a href="https://liujimmy4.gumroad.com/l/yaeed">Get the Spreadsheet Cleanup Toolkit ($19) &rarr;</a></p>
+</div>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a> &middot;
+  Related: <a href="vlookup-na-fixes.html">the 7 causes of #N/A</a>, <a href="dedupe-before-import.html">dedupe before import</a>, <a href="merge-csv-files.html">merge CSV files</a>.
+</footer>
+</div>
+</body>
+</html>

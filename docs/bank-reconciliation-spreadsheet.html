@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank statement reconciliation in a spreadsheet: match two lists and flag only the differences</title>
+<meta name="description" content="How to reconcile a bank statement against your ledger in Excel or Google Sheets: match by key not by row, classify each difference, and produce a side-by-side view of matched, left-only, right-only and changed rows.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/bank-reconciliation-spreadsheet.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I reconcile a bank statement with my ledger in a spreadsheet?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Match on a stable key (amount + date, or an invoice/reference number) rather than on row position. Then classify every key into one of four buckets: matched, only in the statement, only in the ledger, or matched but the amount differs. Only the last three need investigation, which is what keeps a 900-row reconciliation down to a short list."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do I get false differences when reconciling amounts?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Amounts stored as text, currency symbols left in the cell, or two decimal places versus four produce a numeric-looking comparison that fails. Convert with VALUE() after stripping currency characters, and compare with ROUND(a,2)=ROUND(b,2) so floating point noise does not register as a difference."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I find rows that exist in one file but not the other?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use COUNTIF against the other sheet's key column: =IF(COUNTIF(Other!$A:$A,A2)=0,\"Only in this file\",\"Found\"). Rows returning zero exist only on that side. This is more reliable than eyeballing or sorting both lists, which silently misaligns once one file has a gap."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I handle a payment that was split across two bank lines?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Aggregate the bank side by key before matching: =SUMIF(Bank!$B:$B,Key,Bank!$C:$C). One invoice paid in two instalments then compares as one total instead of reporting a mismatch and a phantom orphan row."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should reconciliation be a formula or a script?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Formulas keep the logic visible and let you re-run next month by pasting new data into the same columns. A script is worth it only when the same two exports arrive every month with the same layout and the row count is large enough that manual pasting is error-prone."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#f6f8fa}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+.cta{background:#0e1116;color:#fff;border-radius:12px;padding:22px 24px;margin:26px 0 0}
+.cta p{margin:0 0 12px;color:#c9d1d9}
+.cta a{color:#7fb0ff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Bank statement reconciliation in a spreadsheet</h1>
+  <p class="lead">Match two lists by key, not by row, and turn a 900-line month into a short list of things that actually disagree.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Reconcile by classifying every key into four buckets instead of comparing the files line by line: <strong>Matched</strong>, <strong>Amount differs</strong>, <strong>Only in left</strong>, <strong>Only in right</strong>. Build the bucket with <code>COUNTIF</code> to test existence and <code>ROUND(a,2)=ROUND(b,2)</code> to test the amount. A correct reconciliation of a clean month produces <em>zero</em> rows in the last three buckets — anything else is your work list.
+</div>
+
+<section>
+  <h2>Why matching by row position always fails</h2>
+  <p>The instinct is to put the bank export in column A and the ledger in column D and subtract. That works exactly until one of the two files contains a row the other does not, at which point every subsequent row is compared against the wrong partner and you get a screen of fake differences. Bank exports also drop or add fee lines, so misalignment is the normal case, not the exception.</p>
+  <p>Match on a <strong>key</strong> that both sides carry. In practice that is the document reference when you have one, or <code>date + amount</code> when you do not.</p>
+</section>
+
+<section>
+  <h2>Step 1 — build the four-bucket classification</h2>
+  <p>Assume <code>Bank</code> and <code>Ledger</code> sheets, each with <code>Order ID</code> and <code>Amount</code>. The <code>Difference type</code> column is the whole algorithm:</p>
+<pre><code>Difference type =
+IF(COUNTIF(Ledger!$A:$A, A2)=0, "Only in left",
+IF(COUNTIF(Bank!$A:$A,  A2)=0, "Only in right",
+IF(ROUND(B2,2) &lt;&gt; ROUND(VLOOKUP(A2,Ledger!$A:$B,2,FALSE),2),
+   "Amount differs", "Matched")))</code></pre>
+  <p>Then compute the delta so a reviewer can see the size of the problem, not just its existence:</p>
+<pre><code>Delta (left-right) = ROUND(B2 - VLOOKUP(A2,Ledger!$A:$B,2,FALSE), 2)</code></pre>
+</section>
+
+<section>
+  <h2>What a finished reconciliation looks like</h2>
+  <p>A real output sheet carries these columns and these four values, nothing else:</p>
+  <table>
+    <tr><th>Order ID</th><th>Difference type</th><th>Left amount</th><th>Right amount</th><th>Delta (left-right)</th></tr>
+    <tr><td>A1001</td><td>Amount differs</td><td>118.00</td><td>108.00</td><td>10.00</td></tr>
+    <tr><td>A1002</td><td>Matched</td><td>89.50</td><td>89.50</td><td>0.00</td></tr>
+    <tr><td>A1003</td><td>Only in left</td><td>64.20</td><td>&mdash;</td><td>&mdash;</td></tr>
+  </table>
+  <p>And a <code>Summary</code> sheet you can read in two seconds — a <code>Difference type</code> / <code>Count</code> pivot is enough:</p>
+  <table>
+    <tr><th>Difference type</th><th>Count</th></tr>
+    <tr><td>Matched</td><td>412</td></tr>
+    <tr><td>Amount differs</td><td>3</td></tr>
+    <tr><td>Only in left</td><td>2</td></tr>
+    <tr><td>Only in right</td><td>1</td></tr>
+    <tr><td>Total</td><td>418</td></tr>
+  </table>
+  <p>Six rows to investigate out of 418. That is the entire point of the exercise.</p>
+</section>
+
+<section>
+  <h2>Step 2 — fix the three causes of false differences</h2>
+  <div class="cause">
+    <h3>Amounts that are text, or still carry a currency symbol</h3>
+    <p><strong>Symptom:</strong> two cells both read <code>118.00</code> yet compare unequal, or <code>ROUND()</code> errors on one side.</p>
+    <p><strong>Fix:</strong> strip the symbol and coerce the type before comparing: <code>=VALUE(SUBSTITUTE(SUBSTITUTE(B2,"$",""),",",""))</code>. Left-aligned "numbers" in a spreadsheet are text.</p>
+  </div>
+  <div class="cause">
+    <h3>One invoice paid in two instalments</h3>
+    <p><strong>Symptom:</strong> the ledger shows one row of 118.00, the bank shows 59.00 + 59.00, and you get an "amount differs" plus a phantom orphan row.</p>
+    <p><strong>Fix:</strong> aggregate one side to the key's grain before matching: <code>=SUMIF(Bank!$A:$A, Key, Bank!$C:$C)</code>.</p>
+  </div>
+  <div class="cause">
+    <h3>Keys that only look identical</h3>
+    <p><strong>Symptom:</strong> the same reference exists on both sides but <code>COUNTIF</code> returns 0.</p>
+    <p><strong>Fix:</strong> trailing spaces and <code>CHAR(160)</code> from web or ERP exports. Normalise both key columns first: <code>=TRIM(SUBSTITUTE(UPPER(A2),CHAR(160)," "))</code>.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Step 3 — keep the delta direction and blank rows visible</h2>
+  <p>Two details that decide whether the output is trustworthy:</p>
+  <p><strong>Delta direction.</strong> <code>left &minus; right</code> consistently. If you flip the order halfway down the sheet, a <code>+10</code> and a <code>&minus;10</code> mean the same thing written two ways, and nobody can total the column.</p>
+  <p><strong>Blank cells.</strong> A blank amount is not a zero; it is a question. Let it surface as its own row rather than letting <code>SUM</code> treat it as 0.00 and quietly balance.</p>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>How do I reconcile a bank statement with my ledger in a spreadsheet?</h3>
+  <p>Match on a stable key and classify each key as Matched / Amount differs / Only in left / Only in right. Only the last three buckets need investigation.</p>
+  <h3>Why do I get false differences when reconciling amounts?</h3>
+  <p>Amounts stored as text, leftover currency symbols, or extra decimals. Coerce with <code>VALUE()</code> and compare with <code>ROUND(a,2)=ROUND(b,2)</code>.</p>
+  <h3>How do I find rows that exist in one file but not the other?</h3>
+  <p><code>=IF(COUNTIF(Other!$A:$A,A2)=0,"Only in this file","Found")</code>. Zero means the key is absent from the other side.</p>
+  <h3>How do I handle a payment split across two bank lines?</h3>
+  <p>Aggregate the bank side to the key's grain with <code>SUMIF</code> before matching, so two instalments compare as one total.</p>
+  <h3>Should reconciliation be a formula or a script?</h3>
+  <p>Formulas stay visible and re-run every month by pasting new data. A script earns its place only when the same two exports repeat with a fixed layout and high row counts.</p>
+</section>
+
+<div class="cta">
+  <p>If you would rather not build the classification yourself: the <strong>Reconciliation / difference sheet</strong> tier of <strong>Excel Data Cleanup &amp; Spreadsheet Merge</strong> delivers the finished workbook — a <code>Differences</code> sheet with matched / only-in-left / only-in-right / changed rows, a <code>Summary</code> count sheet, and formulas left in place so you can re-run it next month. Service tier, delivered on your own file.</p>
+  <p><a href="https://liujimmy4.gumroad.com/l/excel-cleanup-spreadsheet-merge">See the reconciliation service ($48) &rarr;</a></p>
+</div>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a> &middot;
+  Related: <a href="csv-diff.html">diff two CSVs by key</a>, <a href="dedupe-before-import.html">dedupe before import</a>, <a href="merge-csv-files.html">merge CSV files</a>.
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel cleanup service: what a good data-cleanup deliverable actually contains</title>
+<meta name="description" content="What to expect from an Excel cleanup service: header alignment across mismatched files, key standardisation, unit and amount coercion, and the change log that proves what was altered.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/excel-cleanup-service-guide.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What does an Excel cleanup service actually do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It merges files with mismatched headers into one master table, standardises keys so the same record matches itself, coerces units and amounts from text to numbers, removes duplicates, and returns a change log listing every rule applied with before and after values. The output is a clean master .xlsx plus that log, not a rewritten copy you have to diff by eye."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I merge two Excel files that have different columns?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the union of headers, not the first file's headers. Map each source column to a target column name, then append rows aligning on that mapping. If jan has 6 columns and feb has 7, the master gets 7 plus a Source file column so every row still traces back to the file it came from."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do leading zeros disappear when I merge CSVs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The column was read as a number, so 00123 became 123. Keep identifier columns as text on import, or force them back with TEXT(A2,\"00000\"). Never let a spreadsheet guess the type of an ID column."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What should a change log contain?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "One row per applied rule with four columns: the step, the rule applied, the before value and the after value. For example Order ID standardisation: '\" SO-1003 \", \"so-1004\"' became 'SO-1003, SO-1004'; Units to number: '\"03\"' became '3'. Without before/after the log is unverifiable."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What should the service leave for me to decide?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Judgement calls: a blank unit count, a duplicate that might be two genuine orders, or a currency that could be USD or GBP. A good deliverable lists these on an issues sheet with the original value and the decision needed, rather than silently picking one."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#f6f8fa}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+.cta{background:#0e1116;color:#fff;border-radius:12px;padding:22px 24px;margin:26px 0 0}
+.cta p{margin:0 0 12px;color:#c9d1d9}
+.cta a{color:#7fb0ff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Excel cleanup service: what the deliverable should contain</h1>
+  <p class="lead">If you are paying someone to merge and clean spreadsheets, this is the checklist that separates a real delivery from a re-exported copy.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  A proper Excel cleanup delivery is <strong>four things</strong>: a clean master <code>.xlsx</code> built from the <em>union</em> of headers across your files, a <code>Change log</code> sheet with one row per applied rule showing <em>before &rarr; after</em>, an <code>Issues</code> sheet listing every judgement call they refused to make for you, and a one-page delivery note. If a provider returns only a merged file with no change log, you cannot verify the work and should not accept it.
+</div>
+
+<section>
+  <h2>The four sheets you should receive</h2>
+  <table>
+    <tr><th>Sheet</th><th>What it holds</th><th>Why it matters</th></tr>
+    <tr><td><code>Clean master</code></td><td>Every row from every input file, aligned to one header set, plus a <code>Source file</code> column</td><td>You can always trace a row back to the file it came from.</td></tr>
+    <tr><td><code>Change log</code></td><td><code>Step</code>, <code>Rule applied</code>, <code>Before</code>, <code>After</code></td><td>Proves what was changed and lets you undo a rule you disagree with.</td></tr>
+    <tr><td><code>Issues</code></td><td><code>Order ID</code>, <code>Field</code>, <code>Original value</code>, <code>What I did</code>, <code>What you need to decide</code></td><td>Separates mechanical cleaning from business decisions.</td></tr>
+    <tr><td>Delivery note</td><td>One page: what changed, what did not, what is outstanding</td><td>Stops the "is this finished?" thread.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Step 1 — align headers by union, not by the first file</h2>
+  <p>The common failure is merging on the first file's headers. If <code>jan_export.csv</code> has 6 columns and <code>feb_export.csv</code> has 7, a naive append silently drops or shifts a column and every row after the shift is wrong.</p>
+  <p>Build the master from the <strong>union of all headers</strong> and map each source column to a target name:</p>
+  <table>
+    <tr><th>Source file</th><th>Order ID</th><th>Month</th><th>Product</th><th>Units</th><th>Amount</th><th>Status</th></tr>
+    <tr><td>jan_export.csv</td><td>SO-1001</td><td>2026-01</td><td>Thermos Cup</td><td>2</td><td>49.80</td><td>&mdash;</td></tr>
+    <tr><td>feb_export.csv</td><td>SO-1002</td><td>2026-02</td><td>Desk Lamp</td><td>1</td><td>89.00</td><td>Paid</td></tr>
+  </table>
+  <p>The row from January keeps a <em>blank</em> <code>Status</code>, not a guess. A blank you can see is better than a value you cannot trust.</p>
+</section>
+
+<section>
+  <h2>Step 2 — the four rules that do most of the work</h2>
+  <div class="cause">
+    <h3>Order ID standardisation</h3>
+    <p><strong>Before:</strong> <code>" SO-1003 "</code>, <code>"so-1004"</code> &rarr; <strong>After:</strong> <code>SO-1003</code>, <code>SO-1004</code>. Trim, uppercase, and strip <code>CHAR(160)</code>. This one rule typically removes most "duplicate" rows that are actually the same order typed two ways.</p>
+  </div>
+  <div class="cause">
+    <h3>Units to number</h3>
+    <p><strong>Before:</strong> <code>"03"</code> &rarr; <strong>After:</strong> <code>3</code>. But note the leading zero: on an <em>identifier</em> column that zero is data, on a <em>quantity</em> column it is noise. Decide per column, which is exactly why the change log records the rule.</p>
+  </div>
+  <div class="cause">
+    <h3>Amount to number</h3>
+    <p><strong>Before:</strong> <code>"1,234.50 USD"</code> &rarr; <strong>After:</strong> <code>1234.5</code> with the currency moved to its own column. Never leave the symbol inside the number; it breaks every <code>SUM</code> downstream.</p>
+  </div>
+  <div class="cause">
+    <h3>Header alignment</h3>
+    <p><strong>Before:</strong> <code>jan has 6 columns, feb has 7</code> &rarr; <strong>After:</strong> one 7-column master with <code>Source file</code>. Header alignment is the step that makes the other three safe.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Step 3 — stop and ask on judgement calls</h2>
+  <p>A trustworthy delivery does not silently resolve ambiguity. It puts these on the <code>Issues</code> sheet with the original value intact:</p>
+  <table>
+    <tr><th>Order ID</th><th>Field</th><th>Original value</th><th>What the cleaner did</th><th>What you need to decide</th></tr>
+    <tr><td>SO-2002</td><td>Units</td><td>(blank)</td><td>Left blank, excluded from totals</td><td>Is this a data gap or a zero-quantity return?</td></tr>
+    <tr><td>SO-1003</td><td>Duplicate</td><td>SO-1003 / SO-1004</td><td>Kept one, logged the other</td><td>Two genuine orders, or one order with two IDs?</td></tr>
+    <tr><td>SO-1004</td><td>Currency</td><td>no symbol</td><td>Left unassigned</td><td>USD or GBP? Totals differ by the FX rate.</td></tr>
+  </table>
+  <p>A blank unit count and a duplicate row look identical in the output; only the <code>Issues</code> sheet tells you they need different answers.</p>
+</section>
+
+<section>
+  <h2>How to brief the job so you get this back</h2>
+  <p>Send the files plus three sentences: what the rows are, which column is the unique key, and which columns must stay text. Add the outcome you need, for example "one master table I can pivot by month". Providers who ask for the key and the text columns up front are the ones who will ship a change log; providers who say "send it and I'll clean it" usually return a merged file only.</p>
+  <p>Check the sample before paying: if their example workbook has a <code>Change log</code> and an <code>Issues</code> sheet, the deliverable is real.</p>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>What does an Excel cleanup service actually do?</h3>
+  <p>Merges files with mismatched headers into one master, standardises keys, coerces units and amounts to numbers, removes duplicates, and returns a change log with before/after values.</p>
+  <h3>How do I merge two Excel files that have different columns?</h3>
+  <p>Build the master from the union of headers and map each source column to a target name. Add a <code>Source file</code> column so every row stays traceable.</p>
+  <h3>Why do leading zeros disappear when I merge CSVs?</h3>
+  <p>The column was imported as a number. Keep ID columns as text, or restore with <code>TEXT(A2,"00000")</code>.</p>
+  <h3>What should a change log contain?</h3>
+  <p>One row per rule: <code>Step</code>, <code>Rule applied</code>, <code>Before</code>, <code>After</code>. Without before/after the log cannot be verified.</p>
+  <h3>What should the service leave for me to decide?</h3>
+  <p>Judgement calls such as blank quantities, ambiguous duplicates and unlabelled currencies — listed on an issues sheet with the original value and the decision needed.</p>
+</section>
+
+<div class="cta">
+  <p>If you want this done on your own file: the <strong>Multi-sheet merge</strong> tier of <strong>Excel Data Cleanup &amp; Spreadsheet Merge</strong> returns a cleaned master <code>.xlsx</code> plus a change log listing every merge step, with a source column kept for reference. Up to 3 input files, 24&ndash;48h delivery, formulas left in place.</p>
+  <p><a href="https://liujimmy4.gumroad.com/l/excel-cleanup-spreadsheet-merge">See the Excel cleanup service ($28) &rarr;</a></p>
+</div>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a> &middot;
+  Related: <a href="merge-csv-files.html">merge CSV files</a>, <a href="bank-reconciliation-spreadsheet.html">bank reconciliation</a>, <a href="dedupe-before-import.html">dedupe before import</a>.
+</footer>
+</div>
+</body>
+</html>
