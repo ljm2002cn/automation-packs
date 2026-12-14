@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to track freelance invoices and overdue payments in a spreadsheet</title>
+<meta name="description" content="Track invoices, payment status and overdue clients in Excel or Google Sheets: due dates, days-left and alert formulas, outstanding revenue per currency, and a clean way to handle partial payments.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/invoice-tracker-spreadsheet-guide.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I track overdue invoices in a spreadsheet?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Store Issue Date, Due Date and Amount per invoice, then compute Days Left = Due Date - TODAY() and an Alert Status with IF: Days Left < 0 means overdue, 0 to 7 means due soon, anything larger is on track. Sort or filter on the alert column to see who is late without scanning dates by eye."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I calculate days overdue automatically?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use =TODAY()-DueDate for a positive number of days overdue, or =DueDate-TODAY() for days remaining. TODAY() is volatile: it recalculates when the file opens, so the sheet is correct on open without you editing anything, but it will not update while the file stays open across midnight."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I handle a client who pays in instalments?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep the invoice row as the single record of what was billed and add a separate payments column or sheet summing what has been received. Paid Status should be derived from Amount Paid >= Amount, not typed by hand, so a second payment cannot leave the status stale."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I total outstanding revenue across several currencies?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Group by currency first with SUMIF on the currency column, then convert the subtotals. Summing mixed currencies into one cell produces a meaningless number, and converting row by row at different rates makes the total impossible to reconcile."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do my due dates turn into numbers like 46000?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The cell is formatted as a number instead of a date, usually after a CSV import. The underlying value is a date serial; select the column and apply a date format. If the value will not format, it was imported as text and needs DATEVALUE() or a re-import with the date format set."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#f6f8fa}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+.cta{background:#0e1116;color:#fff;border-radius:12px;padding:22px 24px;margin:26px 0 0}
+.cta p{margin:0 0 12px;color:#c9d1d9}
+.cta a{color:#7fb0ff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>How to track freelance invoices and overdue payments in a spreadsheet</h1>
+  <p class="lead">A three-sheet setup that answers one question at a glance: which clients owe me money, how late, and in which currency.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Keep one row per invoice with <code>Issue Date</code>, <code>Due Date</code>, <code>Amount</code>, <code>Currency</code> and <code>Amount Paid</code>. Then derive two columns rather than typing them: <code>Days Left = Due Date &minus; TODAY()</code> and an <code>Alert Status</code> built with <code>IF</code> (<code>&lt;0</code> overdue, <code>0&ndash;7</code> due soon, else on track). <code>Paid Status</code> should be <code>IF(Amount Paid &gt;= Amount, "Paid", "Open")</code> so it can never go stale after a second payment.
+</div>
+
+<section>
+  <h2>The three sheets</h2>
+  <p>Separating clients from invoices from totals is what makes this hold up once you have more than ten invoices:</p>
+  <table>
+    <tr><th>Sheet</th><th>Holds</th><th>Why separate</th></tr>
+    <tr><td><code>Clients</code></td><td>Client ID, company, contact, email, currency, payment terms (days)</td><td>Payment terms belong to the client, not the invoice. Change them once and every future due date follows.</td></tr>
+    <tr><td><code>Invoices</code></td><td>Invoice #, Client ID, Issue Date, Due Date, Amount, Currency, Paid Status, Days Left, Alert Status</td><td>One row per invoice keeps the billing history auditable.</td></tr>
+    <tr><td><code>Annual_Summary</code></td><td>Per currency: Total Billed, Paid Revenue, Outstanding, Overdue Count</td><td>Mixed currencies summed into one cell is the most common reporting error.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Step 1 — derive the due date from the client's terms</h2>
+  <p>Do not type a due date per invoice. Pull the payment terms from the client row and add them:</p>
+<pre><code>Due Date  = Issue Date + Payment Terms (Days)</code></pre>
+  <p>If a client renegotiates from 30 to 45 days, you change one number in <code>Clients</code> and every new invoice is right. Past invoices keep their original date, which is exactly what you want for an audit trail.</p>
+</section>
+
+<section>
+  <h2>Step 2 — Days Left and Alert Status</h2>
+  <p>These two columns are the whole point of the sheet. Both are formulas, never typed:</p>
+<pre><code>Days Left     = Due Date - TODAY()
+Alert Status  = IF(Days Left &lt; 0, "OVERDUE",
+                  IF(Days Left &lt;= 7, "DUE SOON", "ON TRACK"))
+Paid Status   = IF(Amount Paid &gt;= Amount, "Paid", "Open")</code></pre>
+  <p><code>TODAY()</code> is volatile: it recalculates when the file opens, so an old file is correct the moment you open it. It will not tick over if you leave the file open across midnight, which matters only if you are watching it live.</p>
+  <h3>Keep days-overdue as a number, not a label</h3>
+  <p>An <code>OVERDUE</code> label tells you there is a problem; <code>-18</code> tells you how bad it is and lets you sort. Store the number and derive the label, so you can rank clients by lateness when cash is tight.</p>
+</section>
+
+<section>
+  <h2>Step 3 — totals per currency, then convert</h2>
+  <p>Group first, convert second:</p>
+<pre><code>Total Billed (per currency)   = SUMIF(Currency, "USD", Amount)
+Paid Revenue (per currency)   = SUMIFS(Amount, Currency, "USD", Paid Status, "Paid")
+Outstanding (per currency)    = Total Billed - Paid Revenue
+Overdue Count (per currency)  = COUNTIFS(Currency, "USD", Alert Status, "OVERDUE")</code></pre>
+  <p>Summing <code>800 USD + 600 GBP</code> into one cell gives a number that is not money in any currency. Convert the subtotals at one rate, and label the result with the currency it is expressed in.</p>
+</section>
+
+<section>
+  <h2>Handling instalments without breaking the status</h2>
+  <p>A client paying 50% up front is normal, and it is where hand-typed status columns fall apart. Keep the invoice row as the record of what was billed, and let a payments column or sheet hold what arrived:</p>
+<pre><code>Amount Paid = SUMIFS(Payments!Amount, Payments!Invoice #, Invoice #)
+Paid Status = IF(Amount Paid &gt;= Amount, "Paid",
+                IF(Amount Paid &gt; 0, "Part paid", "Open"))</code></pre>
+  <p>Now a second payment cannot leave the invoice marked paid while money is still owed, because nobody is typing the status.</p>
+</section>
+
+<section>
+  <h2>Common mistakes that make the tracker lie</h2>
+  <div class="cause">
+    <h3>Typing Paid Status by hand</h3>
+    <p>The moment a client pays in two instalments, the typed status is stale and the outstanding total is wrong. Derive it from amount paid versus amount billed.</p>
+  </div>
+  <div class="cause">
+    <h3>Dates imported as text or as bare numbers</h3>
+    <p>After a CSV import, due dates often arrive as text or as a serial like <code>46000</code>. Apply a date format; if it will not take, wrap with <code>DATEVALUE()</code> or re-import with the column typed as a date, otherwise every <code>TODAY()</code> comparison silently fails.</p>
+  </div>
+  <div class="cause">
+    <h3>Client IDs that only look identical</h3>
+    <p><code>CL-01</code> versus <code>CL-01 </code> with a trailing space, or a non-breaking space from a web form, will make a lookup miss. Check with <code>=LEN()</code> on both sides and clean with <code>TRIM(SUBSTITUTE(x,CHAR(160)," "))</code>.</p>
+  </div>
+  <div class="cause">
+    <h3>Overdue count that includes paid invoices</h3>
+    <p><code>COUNTIF(Alert,"OVERDUE")</code> alone counts invoices you have already been paid for but never marked. Add the status condition with <code>COUNTIFS</code>.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>How do I track overdue invoices in a spreadsheet?</h3>
+  <p>Store Issue Date, Due Date and Amount per invoice, then derive <code>Days Left = Due Date &minus; TODAY()</code> and an Alert Status of OVERDUE / DUE SOON / ON TRACK with <code>IF</code>. Filter on the alert column.</p>
+  <h3>How do I calculate days overdue automatically?</h3>
+  <p><code>=TODAY()-DueDate</code> gives days overdue as a positive number; <code>=DueDate-TODAY()</code> gives days remaining. <code>TODAY()</code> refreshes when the file is opened.</p>
+  <h3>How do I handle a client who pays in instalments?</h3>
+  <p>Keep the invoice row as the billed record and sum payments separately with <code>SUMIFS</code>. Derive Paid Status from <code>Amount Paid &gt;= Amount</code> so it cannot go stale.</p>
+  <h3>How do I total outstanding revenue across several currencies?</h3>
+  <p>Group by currency with <code>SUMIF</code> first, then convert the subtotals at one rate. Never sum mixed currencies into a single cell.</p>
+  <h3>Why do my due dates turn into numbers like 46000?</h3>
+  <p>The cell is formatted as a number after a CSV import. The value is a date serial — apply a date format, or use <code>DATEVALUE()</code> if it imported as text.</p>
+</section>
+
+<div class="cta">
+  <p>If you would rather not build the formulas: <strong>Freelancer Client &amp; Invoice Tracker Spreadsheet</strong> ships the <code>Clients</code>, <code>Invoices</code> and <code>Annual_Summary</code> sheets already wired, with Due Date, Days Left and Alert Status formulas live — Excel 2016+ and Google Sheets, zero macros, zero external links, works offline.</p>
+  <p><a href="https://liujimmy4.gumroad.com/l/zalat">Get the Invoice Tracker spreadsheet ($19) &rarr;</a></p>
+</div>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a>
+</footer>
+</div>
+</body>
+</html>

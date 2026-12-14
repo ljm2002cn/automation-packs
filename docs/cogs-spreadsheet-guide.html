@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to calculate COGS for a small business in a spreadsheet (fifo-free, formula-based)</title>
+<meta name="description" content="A practical way to calculate cost of goods sold in Excel or Google Sheets when you have no accounting system: track unit cost per SKU, compute COGS and gross margin per product, and keep the math auditable.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/cogs-spreadsheet-guide.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I calculate COGS in a spreadsheet without accounting software?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep one row per SKU with units sold and unit cost, then multiply and subtract: COGS = Units Sold x Unit Cost, Gross Profit = Revenue - COGS, Gross Margin % = Gross Profit / Revenue. Store the unit cost on a separate Inventory sheet and pull it in with a lookup so you change the cost in one place only."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the difference between inventory value and COGS?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Inventory value is what is still sitting on your shelf (On Hand Qty x Unit Cost). COGS is the cost of the units you already sold (Units Sold x Unit Cost). They use the same unit cost but different quantities. A common error is reporting stock value as if it were an expense for the month."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I handle a product sold in several currencies?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep every transaction in one base currency (for example USD), store the exchange rate as a single cell, and multiply for display only. Never store the converted number as the source of truth, or your totals drift and cannot be reconciled later."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I use FIFO or average cost in a simple sheet?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For a small catalogue of a few dozen SKUs, a single current unit cost per SKU (weighted average) is enough and stays auditable. FIFO layers only pay off when the same SKU is bought in batches at materially different prices and you need per-batch reporting."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does my gross margin look wrong?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Usually the revenue cell includes tax or shipping, or the COGS cell is missing the inbound freight and packaging cost. Gross margin is only meaningful when Revenue is net of tax and COGS includes every cost to get the unit to the customer."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#f6f8fa}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+.cta{background:#0e1116;color:#fff;border-radius:12px;padding:22px 24px;margin:26px 0 0}
+.cta p{margin:0 0 12px;color:#c9d1d9}
+.cta a{color:#7fb0ff;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>How to calculate COGS in a spreadsheet (no accounting software)</h1>
+  <p class="lead">A formula-based method for small sellers: one unit cost per SKU, COGS and gross margin per product, and numbers that survive an audit.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Calculate COGS per SKU as <code>Units Sold &times; Unit Cost</code>, and never type the unit cost twice. Keep a single <code>Inventory</code> sheet holding <code>SKU</code>, <code>On Hand Qty</code> and <code>Unit Cost</code>, then pull the cost into your sales sheet with <code>XLOOKUP</code> or <code>VLOOKUP</code>. Gross Profit is <code>Revenue &minus; COGS</code>; Gross Margin % is <code>Gross Profit &divide; Revenue</code>. Inventory value is a separate number: <code>On Hand Qty &times; Unit Cost</code>.
+</div>
+
+<section>
+  <h2>The three numbers people mix up</h2>
+  <p>Almost every "my margin is wrong" question comes from one of these being used in place of another:</p>
+  <table>
+    <tr><th>Number</th><th>Formula</th><th>What it answers</th></tr>
+    <tr><td>Inventory value</td><td><code>On Hand Qty &times; Unit Cost</code></td><td>How much cash is tied up on the shelf right now.</td></tr>
+    <tr><td>COGS</td><td><code>Units Sold &times; Unit Cost</code></td><td>What the goods you already shipped cost you.</td></tr>
+    <tr><td>Gross margin %</td><td><code>(Revenue &minus; COGS) &divide; Revenue</code></td><td>How much of each sale is left after the product cost.</td></tr>
+  </table>
+  <p>They share one input, <code>Unit Cost</code>. If that cell is wrong or duplicated in two places, all three numbers are wrong in different directions, which is why the errors look unrelated.</p>
+</section>
+
+<section>
+  <h2>Step 1 — build the SKU cost table</h2>
+  <p>Create one row per SKU. These are the columns that actually carry the math; everything else is presentation:</p>
+  <table>
+    <tr><th>SKU</th><th>Product Name</th><th>On Hand Qty</th><th>Unit Cost (USD)</th><th>Stock Value (USD)</th></tr>
+    <tr><td>SKU-101</td><td>Handmade Ceramic Mug (12oz)</td><td>40</td><td>4.20</td><td><code>=C2*D2</code></td></tr>
+    <tr><td>SKU-102</td><td>Soy Wax Lavender Candle (8oz)</td><td>65</td><td>3.10</td><td><code>=C3*D3</code></td></tr>
+  </table>
+  <p>Add a <code>Reorder Point</code> column and a status formula so the sheet tells you what to buy instead of you scrolling:</p>
+<pre><code>=IF(C2&lt;=E2,"REORDER","OK")</code></pre>
+  <p>Include freight and packaging in <code>Unit Cost</code>. A mug that costs 3.80 from the supplier and 0.40 to ship has a unit cost of 4.20, not 3.80 — otherwise every margin on this sheet is optimistic by the shipping rate.</p>
+</section>
+
+<section>
+  <h2>Step 2 — pull the cost into your sales rows</h2>
+  <p>Your sales export gives you SKU, quantity and price. It will not give you the cost, and you must not copy it by hand. Look it up:</p>
+<pre><code>Revenue (USD)      = Units Sold * Avg Selling Price
+Unit Cost (USD)    = XLOOKUP(SKU, Inventory!$A$2:$A$200, Inventory!$D$2:$D$200, "NO COST")
+COGS (USD)         = Units Sold * Unit Cost
+Gross Profit (USD) = Revenue - COGS
+Gross Margin %     = IFERROR(Gross Profit / Revenue, 0)</code></pre>
+  <p>The <code>"NO COST"</code> fallback is the important part. A blank looks like a zero and silently inflates your margin; a text marker makes the gap obvious so you can fix the missing price before you trust the total.</p>
+  <h3>Watch the SKU match, not the row order</h3>
+  <p>If <code>XLOOKUP</code> returns <code>NO COST</code> for a SKU you can see in the inventory sheet, the two cells are not identical. Trailing spaces, <code>CHAR(160)</code> non-breaking spaces from a supplier's web export, and "00123 vs 123" text-versus-number mismatches are the usual causes. Verify with <code>=LEN(A2)</code> against the inventory cell, and clean with <code>TRIM(SUBSTITUTE(A2,CHAR(160)," "))</code>.</p>
+</section>
+
+<section>
+  <h2>Step 3 — one monthly view, in one currency</h2>
+  <p>Keep every stored amount in a single base currency and treat conversion as display only:</p>
+<pre><code>Base amount      = the number you store and sum
+FX rate          = one cell, e.g. 1.27        (USD -&gt; GBP)
+Display amount   = Base amount * FX rate</code></pre>
+  <p>If you instead type the converted figure into the transaction row, the rate is baked in per row, and re-running a month at a new rate produces a total you cannot reconcile. Store base, multiply for display.</p>
+  <p>Then roll the month up by category and compare income against expenses, so COGS is not the only cost you are looking at:</p>
+<pre><code>Net Profit  = Income (display) - Expenses (display)
+Margin %    = IFERROR(Net Profit / Income, 0)</code></pre>
+</section>
+
+<section>
+  <h2>Common mistakes that skew COGS</h2>
+  <div class="cause">
+    <h3>Reporting stock value as an expense</h3>
+    <p>Buying inventory is not a cost of the month; selling it is. Putting the purchase on the expense line and also counting COGS double-counts the same money.</p>
+  </div>
+  <div class="cause">
+    <h3>Leaving the unit cost blank instead of flagged</h3>
+    <p>A blank cell evaluates as zero, so the product looks 100% margin. Use <code>IFERROR</code> or an explicit <code>"NO COST"</code> marker and make the sheet fail loudly.</p>
+  </div>
+  <div class="cause">
+    <h3>Revenue that still includes tax or shipping charged to the buyer</h3>
+    <p>Gross margin is only comparable month to month when revenue is net of tax. Keep tax and shipping as their own columns and exclude them from the margin formula.</p>
+  </div>
+  <div class="cause">
+    <h3>Mixing FIFO batches into one average by habit</h3>
+    <p>A single current unit cost per SKU is fine for a small catalogue and stays auditable. Only move to per-batch costing when the same SKU is genuinely bought at materially different prices and you need batch-level reporting.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>How do I calculate COGS in a spreadsheet without accounting software?</h3>
+  <p>One row per SKU with units sold and unit cost: COGS = Units Sold &times; Unit Cost, Gross Profit = Revenue &minus; COGS, Gross Margin % = Gross Profit &divide; Revenue. Keep the unit cost on a separate inventory sheet and look it up rather than retyping it.</p>
+  <h3>What is the difference between inventory value and COGS?</h3>
+  <p>Inventory value is <code>On Hand Qty &times; Unit Cost</code> (still on the shelf). COGS is <code>Units Sold &times; Unit Cost</code> (already shipped). Same cost, different quantity.</p>
+  <h3>How do I handle a product sold in several currencies?</h3>
+  <p>Store every amount in one base currency, keep the FX rate in a single cell, and multiply only for display. Never store the converted figure as the source of truth.</p>
+  <h3>Should I use FIFO or average cost in a simple sheet?</h3>
+  <p>For a few dozen SKUs, one current unit cost per SKU (weighted average) is enough and easier to audit. FIFO layers earn their complexity only with materially different purchase batches.</p>
+  <h3>Why does my gross margin look wrong?</h3>
+  <p>Revenue probably still includes tax or shipping, or COGS is missing inbound freight and packaging. Margin is only meaningful when revenue is net of tax and COGS includes every cost to deliver the unit.</p>
+</section>
+
+<div class="cta">
+  <p>If you would rather not build the formulas: <strong>Small Business Bookkeeping, Inventory &amp; COGS Spreadsheet</strong> is a ready workbook with the <code>Transactions</code>, <code>Category_Summary</code>, <code>Inventory</code>, <code>COGS_Profit</code> and <code>Monthly_Dashboard</code> sheets already wired — Excel 2016+ and Google Sheets, zero macros, zero external links, works offline.</p>
+  <p><a href="https://liujimmy4.gumroad.com/l/ubssw">Get the Bookkeeping &amp; COGS spreadsheet ($19) &rarr;</a></p>
+</div>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a>
+</footer>
+</div>
+</body>
+</html>
