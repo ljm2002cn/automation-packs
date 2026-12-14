@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dedupe-csv — free CSV dedupe tool (stdlib Python, runs offline)</title>
+<meta name="description" content="Free command-line tool to trim, deduplicate by a key column, and clean one CSV file. Standard library only, no install, runs offline.">
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:56px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:36px;line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:18px;color:var(--mut);max-width:680px}
+section{padding:32px 0;border-bottom:1px solid var(--line)}
+h2{font-size:23px;margin:0 0 12px}
+pre{background:#0e1116;color:#e6edf3;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:14px}
+img.shot{width:100%;border:1px solid var(--line);border-radius:10px;margin:8px 0 4px}
+.cap{color:var(--mut);font-size:14px}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>dedupe-csv — free CSV dedupe tool</h1>
+  <p class="lead">One CSV in, one tidy CSV out: trims whitespace, drops blank rows, removes
+  duplicate rows by a key column. Standard library only, no pip install, runs offline.</p>
+</header>
+
+<section>
+  <h2>Run it</h2>
+<pre><code>git clone https://github.com/ljm2002cn/automation-packs.git
+cd automation-packs/free-tools/dedupe-csv
+python3 dedupe_csv.py sample/orders.csv --key "Order ID"</code></pre>
+  <p class="cap">Options: <code>--key "Column"</code>, <code>--out cleaned.csv</code>, <code>--keep-last</code>.</p>
+</section>
+
+<section>
+  <h2>Sample output</h2>
+  <img class="shot" src="screenshots/03-csv-tool-run.png" alt="Terminal: 8 rows in, 1 blank row dropped, 2 duplicates removed, 5 rows out">
+  <p class="cap">Real run on the bundled sample: 8 rows in → 5 out (1 blank dropped, 2 duplicates removed).</p>
+</section>
+
+<section>
+  <h2>Need more than one file?</h2>
+  <p>The free tool handles a single CSV. The paid packs merge many files, align headers,
+  normalize numbers and dates, and write a change log:</p>
+  <p>
+    <a href="https://liujimmy4.gumroad.com/l/python-csv-batch-cleanup">Python CSV Batch Cleanup ($29)</a> ·
+    <a href="https://liujimmy4.gumroad.com/l/google-sheets-auto-report">Apps Script report ($19)</a> ·
+    <a href="https://liujimmy4.gumroad.com/l/form-to-sheet-recipes">n8n recipes ($29)</a> ·
+    <a href="https://liujimmy4.gumroad.com/l/spreadsheet-automation-bundle">Bundle ($59)</a>
+  </p>
+</section>
+
+<footer>
+  <a href="index.html">All packs</a> · Free tool MIT licensed · Sample data is fictional.
+</footer>
+</div>
+</body>
+</html>
