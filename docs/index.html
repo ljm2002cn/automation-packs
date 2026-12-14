@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet automation packs — free CSV dedupe tool + n8n / Apps Script workflows</title>
+<meta name="description" content="A free CSV dedupe tool you can run in one command, plus ready-to-import n8n workflows, a Google Apps Script report, and a double-click Python CSV cleaner.">
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--accent:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.55}
+.wrap{max-width:960px;margin:0 auto;padding:0 24px}
+header{padding:64px 0 24px;border-bottom:1px solid var(--line)}
+h1{font-size:40px;line-height:1.15;margin:0 0 14px;letter-spacing:-.02em}
+.lead{font-size:19px;color:var(--mut);max-width:720px;margin:0 0 22px}
+.btn{display:inline-block;background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;margin:0 10px 10px 0}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+section{padding:40px 0;border-bottom:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 14px;letter-spacing:-.01em}
+pre{background:#0e1116;color:#e6edf3;padding:16px 18px;border-radius:10px;overflow-x:auto;font-size:14px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+img.shot{width:100%;border:1px solid var(--line);border-radius:10px;margin:8px 0 4px}
+.cap{color:var(--mut);font-size:14px;margin:0 0 20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{color:var(--mut);font-size:14px;margin:0 0 14px;flex:1}
+.card a{color:var(--accent);text-decoration:none;font-weight:600}
+.price{color:var(--mut);font-size:13px;margin-left:6px}
+footer{padding:32px 0 56px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Free CSV dedupe tool. Paid packs for the rest of the job.</h1>
+  <p class="lead">Run a working CSV cleaner in one command — then, if you need multi-file merge,
+  header alignment, and a daily email, the packs below do that inside your own accounts.</p>
+  <a class="btn" href="https://github.com/ljm2002cn/automation-packs">Get the free tool on GitHub</a>
+  <a class="btn alt" href="#packs">See the packs</a>
+</header>
+
+<section>
+  <h2>The free tool (stdlib Python, runs offline)</h2>
+<pre><code>git clone https://github.com/ljm2002cn/automation-packs.git
+cd automation-packs/free-tools/dedupe-csv
+python3 dedupe_csv.py sample/orders.csv --key "Order ID"</code></pre>
+  <img class="shot" src="screenshots/03-csv-tool-run.png" alt="Terminal output of the free dedupe tool: 8 rows in, 1 blank dropped, 2 duplicates removed, 5 rows out">
+  <p class="cap">Real output on the bundled sample: whitespace trimmed, blank row dropped, duplicates removed by key.</p>
+</section>
+
+<section id="packs">
+  <h2>The paid packs</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Google Sheets Auto-Report Script<span class="price">$19</span></h3>
+      <p>Apps Script that dedupes your sheet, rewrites a summary tab, and emails an HTML digest on a schedule.</p>
+      <a href="https://liujimmy4.gumroad.com/l/google-sheets-auto-report">View on Gumroad</a>
+    </div>
+    <div class="card">
+      <h3>Form-to-Sheet Recipes<span class="price">$29</span></h3>
+      <p>Importable n8n workflows plus Make/Zapier steps: form → sheet → daily digest of totals.</p>
+      <a href="https://liujimmy4.gumroad.com/l/form-to-sheet-recipes">View on Gumroad</a>
+    </div>
+    <div class="card">
+      <h3>Python CSV Batch Cleanup<span class="price">$29</span></h3>
+      <p>Double-click cleaner for Windows and Mac: many CSVs into one clean table, with a change log.</p>
+      <a href="https://liujimmy4.gumroad.com/l/python-csv-batch-cleanup">View on Gumroad</a>
+    </div>
+    <div class="card">
+      <h3>All three — bundle<span class="price">$59</span></h3>
+      <p>The three packs above in one download.</p>
+      <a href="https://liujimmy4.gumroad.com/l/spreadsheet-automation-bundle">View on Gumroad</a>
+    </div>
+  </div>
+  <p class="cap" style="margin-top:16px">You import the files, pick your own credentials, and click allow once per platform.
+  They then run in your own accounts. No subscription; the files are yours.</p>
+</section>
+
+<section>
+  <h2>What the packs produce</h2>
+  <img class="shot" src="screenshots/01-digest-email.png" alt="Daily digest email rendered from a real n8n run: totals by group, duplicates removed, blank amounts flagged">
+  <p class="cap">Daily digest from a real run of the n8n recipes — 7 rows in, 2 duplicates removed, totals by group.</p>
+  <img class="shot" src="screenshots/02-sheets-email.png" alt="Summary email rendered from a real Apps Script run: totals by Country and Status">
+  <p class="cap">Summary email from a real run of the Apps Script pack.</p>
+</section>
+
+<footer>
+  Built by <a href="https://github.com/ljm2002cn">ljm2002cn</a>. Free tool is MIT licensed.
+  Sample data is fictional. No results are guaranteed.
+</footer>
+</div>
+</body>
+</html>

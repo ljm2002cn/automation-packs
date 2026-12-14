@@ -1,0 +1,9 @@
+Order ID,Customer,Email,Country,Amount,Notes
+1001,Ada Lovelace,ada@example.com,GB,120.00,
+1002,Grace Hopper,grace@example.com,US,85.50,
+ 1003 ,Alan Turing,alan@example.com,GB, 42.00 ,
+1001,Ada Lovelace,ada@example.com,GB,120.00,duplicate row
+1004,Katherine Johnson,kj@example.com,US,310.25,
+,,,,,
+1002,Grace Hopper,grace@example.com,US,85.50,duplicate again
+1005,Edsger Dijkstra,edsger@example.com,NL,,blank amount
