@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why you must dedupe CSV files before importing into a CRM</title>
+<meta name="description" content="Prevent split customer histories, broken workflows, and bounced outreach by deduplicating CSV files before CRM import. Includes a copy-pasteable Python script.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/dedupe-before-import.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I remove duplicate rows from a CSV before CRM import?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Normalize your key column (such as Email or Order ID) by trimming whitespace and lowercasing, keep the first or latest complete record, and skip blank keys so empty rows are never merged together."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should blank keys be merged when deduplicating a CSV?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. If two contacts are missing an email address, treating empty strings as identical keys will silently delete unrelated records. Always keep rows with blank keys separate and flag them for review."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do CRM imports create duplicate contacts even when emails look the same?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Uppercase letters (Alice@Acme.com vs alice@acme.com), trailing spaces, or invisible non-breaking spaces cause naive exact-match importers to treat the same person as two separate records."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:18px 0 8px}
+pre{background:#0e1116;color:#e6edf3;padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Why you must dedupe CSV files before importing into a CRM</h1>
+  <p class="lead">Fix case mismatches, trailing spaces, and duplicate contact rows offline before they split your customer timeline and trigger double emails.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Deduplicating CSVs before a CRM import prevents split contact histories, double-enrolled email sequences, and inflated pipeline counts. Normalize the unique key (email or ID) by stripping invisible spaces and lowercasing, keep blank keys separate so unrelated rows are never dropped, and log every removed duplicate locally before uploading.
+</div>
+
+<section>
+  <h2>What happens when you import uncleaned CSVs directly</h2>
+  <p>Most CRMs either reject a batch import mid-way when they hit a duplicate key or silently create a second contact record when casing or whitespace differs. Once two records exist for the same customer, cleaning them inside the CRM takes manual merging, and your team risks sending conflicting follow-ups from two parallel workflows.</p>
+  <p>Even worse, automated lead-scoring and billing triggers fire twice when <code>Alice@Example.com</code> and <code>alice@example.com </code> land as separate contacts. Sales reps lose trust in the CRM when deal notes live on one duplicate profile while support tickets sit on the other, and marketing teams pay higher contact-tier bills for storing the same person twice.</p>
+  <p>Running a five-second local dedupe pass before clicking "Import" keeps your CRM clean from day one—and gives you an auditable log of every row that was removed before anything touches production.</p>
+</section>
+
+<section>
+  <h2>Sample dirty CSV vs. clean output</h2>
+  <p>Consider a typical trade-show or webinar export where four rows contain two subtle duplicates and two contacts missing an email address:</p>
+  <table>
+    <thead>
+      <tr><th>Row</th><th>Raw Email</th><th>Raw Company</th><th>Action Taken</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td><code>Alice@Acme.example</code></td><td>Acme Co</td><td>Kept (first occurrence)</td></tr>
+      <tr><td>2</td><td><code>alice@acme.example </code></td><td>Acme Co</td><td>Removed (case + trailing space duplicate)</td></tr>
+      <tr><td>3</td><td><em>(blank)</em></td><td>Northbridge Ltd</td><td>Kept &amp; flagged (blank key never merged)</td></tr>
+      <tr><td>4</td><td><em>(blank)</em></td><td>Harbor Goods</td><td>Kept &amp; flagged (blank key never merged)</td></tr>
+    </tbody>
+  </table>
+  <p>Notice rows 3 and 4: a naive spreadsheet "Remove Duplicates" click often collapses two blank emails into a single row, silently deleting Harbor Goods. Safe deduplication treats empty keys as non-comparable and preserves both rows for manual follow-up.</p>
+</section>
+
+<section>
+  <h2>Copy-pasteable Python deduplication script (stdlib only)</h2>
+  <p>Save this script as <code>dedupe_crm.py</code> and run it locally with Python 3—zero external libraries required, and your customer list never leaves your computer:</p>
+<pre><code>import csv
+from pathlib import Path
+
+KEY_COL = "Email"
+SRC = Path("raw_contacts.csv")
+OUT = Path("clean_contacts.csv")
+DUPES_LOG = Path("removed_duplicates.csv")
+
+def norm_text(val: str) -> str:
+    return (val or "").replace("\u00a0", " ").replace("\u200b", "").strip()
+
+seen = set()
+kept, removed = [], []
+
+with SRC.open("r", encoding="utf-8-sig", newline="") as f:
+    reader = csv.DictReader(f)
+    headers = [norm_text(h) for h in (reader.fieldnames or [])]
+    for row in reader:
+        clean_row = {norm_text(k): norm_text(v) for k, v in row.items() if k}
+        key = clean_row.get(KEY_COL, "").lower()
+        if not key:
+            # Never merge blank keys together
+            kept.append(clean_row)
+            continue
+        if key in seen:
+            removed.append(clean_row)
+            continue
+        seen.add(key)
+        kept.append(clean_row)
+
+with OUT.open("w", encoding="utf-8", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=headers)
+    w.writeheader()
+    w.writerows(kept)
+
+with DUPES_LOG.open("w", encoding="utf-8", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=headers)
+    w.writeheader()
+    w.writerows(removed)
+
+print(f"Kept {len(kept)} rows, removed {len(removed)} duplicates.")</code></pre>
+  <p>If you already cloned the <code>automation-packs</code> repo, you can also run the packaged tool directly with <code>python3 free-tools/dedupe-csv/dedupe_csv.py raw_contacts.csv -k Email -o clean_contacts.csv</code>.</p>
+</section>
+
+<section>
+  <h2>Three rules for safe CRM deduplication</h2>
+  <ul>
+    <li><strong>Normalize before comparing:</strong> Lowercase email addresses and strip both regular spaces and <code>\u00a0</code> non-breaking spaces so identical contacts match reliably.</li>
+    <li><strong>Never merge blank keys:</strong> Contacts missing an email or ID should be kept and flagged for manual review—never collapsed into one row.</li>
+    <li><strong>Keep an audit trail:</strong> Write removed rows to a separate <code>removed_duplicates.csv</code> file so nothing disappears silently and you can verify every decision before importing.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>How do I remove duplicate rows from a CSV before CRM import?</h3>
+  <p>Trim whitespace and lowercase your key column (such as Email), deduplicate locally with Python's <code>csv</code> module, and save removed rows to a separate log file.</p>
+  <h3>Should blank keys be merged when deduplicating a CSV?</h3>
+  <p>No. Merging empty keys silently deletes unrelated contacts that simply lack an email address.</p>
+  <h3>Why do CRM imports create duplicate contacts even when emails look the same?</h3>
+  <p>Uppercase letters, trailing spaces, or invisible Unicode characters cause naive importers to treat the same email as a brand-new contact.</p>
+</section>
+
+<section>
+  <h2>Tools I use</h2>
+  <p>See the open-source CLI scripts in the <a href="https://github.com/ljm2002cn/automation-packs">automation-packs GitHub repository</a>. If you want a done-for-you multi-sheet Excel cleanup and merge toolkit, check out <a href="https://liujimmy4.gumroad.com/l/excel-cleanup-spreadsheet-merge">Excel Data Cleanup &amp; Merge on Gumroad</a>.</p>
+</section>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a>
+</footer>
+</div>
+</body>
+</html>

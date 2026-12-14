@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to merge CSV files without uploading them anywhere</title>
+<meta name="description" content="Merge multiple CSV files locally in seconds using standard-library Python—no cloud upload, no pandas. Learn how to avoid header mismatches, UTF-8 BOM bugs, quote escaping, and newline errors.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/merge-csv-files.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I merge CSV files without uploading them anywhere?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Run a local Python script using the built-in csv module to read each file with utf-8-sig encoding, build a union of all header names, and write one combined UTF-8 CSV. Your files never leave your computer and no third-party packages are required."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the first column fail to match after merging CSV files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Exports from Excel and web tools often start with a hidden UTF-8 BOM byte sequence (\\ufeff) prepended to the first column header. Opening files with encoding='utf-8-sig' strips the BOM automatically so the first header matches across every file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens when two CSV files have columns in a different order?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "If you concatenate raw lines with cat or copy-paste, columns shift into the wrong fields. Using csv.DictReader aligns every row by header name rather than column position, keeping values in the right columns even when extra fields appear."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:18px 0 8px}
+pre{background:#0e1116;color:#e6edf3;padding:14px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:10px 0}
+.box{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:#fafbfc}
+.bad{border-color:#fecaca;background:#fef2f2}
+.good{border-color:#bbf7d0;background:#f0fdf4}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>How to merge CSV files without uploading them anywhere</h1>
+  <p class="lead">Combine monthly exports, supplier sheets, and CRM dumps offline in one command—no browser uploads, no Excel crashes, and no third-party installs.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  Use Python's built-in <code>csv</code> module locally with <code>encoding="utf-8-sig"</code> and <code>csv.DictReader</code>. It strips hidden BOM characters, aligns columns by header name instead of position, handles quoted commas and embedded newlines, and writes one clean CSV on your own disk in seconds without uploading private files anywhere.
+</div>
+
+<section>
+  <h2>Why naive CSV merging breaks</h2>
+  <p>When you export sales orders, customer lists, or bank statements from two different systems—or even the same system a month apart—merging them with <code>cat *.csv &gt; all.csv</code> or manual copy-paste almost always corrupts the table. You end up with repeated header rows buried in the middle of the sheet, shifted columns, broken characters, or silently dropped records.</p>
+  <p>Online "free CSV merger" websites solve part of that, but they force you to upload customer names, emails, or financial figures to an unknown server. Keeping the merge local with a short Python script eliminates privacy exposure while giving you predictable, repeatable results every month.</p>
+</section>
+
+<section>
+  <h2>Copy-paste command and local Python script</h2>
+  <p>If you already cloned the <code>automation-packs</code> repository, you can merge a folder of CSV exports in one command using the standard-library script inside <code>free-tools/csv-merge/</code>:</p>
+<pre><code>python3 free-tools/csv-merge/csv_merge.py inbox/jan.csv inbox/feb.csv -k "Order ID" -o out/merged.csv</code></pre>
+  <p>Or save the standalone script below as <code>merge_csv.py</code> and run it with Python 3 (zero <code>pip install</code> required):</p>
+<pre><code>import csv
+from pathlib import Path
+
+files = sorted(Path("inbox").glob("*.csv"))
+headers, seen_h, rows = [], set(), []
+
+for path in files:
+    with path.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        for h in (reader.fieldnames or []):
+            h_clean = h.strip()
+            if h_clean and h_clean not in seen_h:
+                seen_h.add(h_clean)
+                headers.append(h_clean)
+        for row in reader:
+            cleaned = {k.strip(): (v or "").strip() for k, v in row.items() if k}
+            if any(cleaned.values()):
+                rows.append(cleaned)
+
+with Path("merged.csv").open("w", encoding="utf-8", newline="") as out:
+    writer = csv.DictWriter(out, fieldnames=headers)
+    writer.writeheader()
+    for r in rows:
+        writer.writerow({h: r.get(h, "") for h in headers})</code></pre>
+</section>
+
+<section>
+  <h2>The 4 pitfalls when merging CSV files (and how to fix each)</h2>
+
+  <h3>1. Mismatched header order or extra columns</h3>
+  <p>January's export has <code>Order ID, Amount, Status</code>, while February's export adds a new column <code>Country</code> in the middle. Concatenating raw lines shifts every February value one column to the left.</p>
+  <div class="pair">
+    <div class="box bad"><strong>Wrong:</strong> <code>cat jan.csv feb.csv &gt; all.csv</code> (stacks misaligned columns and leaves a duplicate header row on line 50).</div>
+    <div class="box good"><strong>Right:</strong> Read each file with <code>csv.DictReader</code>, collect the union of all headers, and write missing fields as empty strings.</div>
+  </div>
+
+  <h3>2. Invisible UTF-8 BOM (<code>\ufeff</code>) on the first column</h3>
+  <p>Microsoft Excel often saves UTF-8 CSVs with a three-byte Byte Order Mark at the start of the file. When opened with plain <code>encoding="utf-8"</code>, your first column header becomes <code>"\ufeffOrder ID"</code> instead of <code>"Order ID"</code>, causing key lookups and header alignment to fail silently.</p>
+  <div class="pair">
+    <div class="box bad"><strong>Wrong:</strong> <code>open(path, "r", encoding="utf-8")</code> — creates two separate columns: <code>\ufeffOrder ID</code> and <code>Order ID</code>.</div>
+    <div class="box good"><strong>Right:</strong> <code>open(path, "r", encoding="utf-8-sig", newline="")</code> — Python automatically strips the BOM on read.</div>
+  </div>
+
+  <h3>3. Commas inside quoted values and quote escaping</h3>
+  <p>Currency strings like <code>"$1,250.50"</code> or addresses like <code>"12 Main St, Apt 4B"</code> contain commas inside double quotes. Splitting lines with <code>line.split(",")</code> breaks one cell into two columns.</p>
+  <div class="pair">
+    <div class="box bad"><strong>Wrong:</strong> <code>cells = line.split(",")</code> — splits <code>"$1,250.50"</code> into <code>"$1</code> and <code>250.50"</code>.</div>
+    <div class="box good"><strong>Right:</strong> Use <code>csv.DictReader</code> and <code>csv.DictWriter</code>, which follow RFC 4180 quote and escape rules automatically.</div>
+  </div>
+
+  <h3>4. Mixed line endings (<code>\r\n</code> vs <code>\n</code>) and embedded newlines</h3>
+  <p>Windows tools emit CRLF (<code>\r\n</code>), macOS/Linux tools emit LF (<code>\n</code>), and multi-line notes inside a cell contain literal line breaks inside quotes. Splitting on <code>\n</code> turns one multi-line note into two broken rows.</p>
+  <div class="pair">
+    <div class="box bad"><strong>Wrong:</strong> <code>for line in f.read().splitlines():</code> — breaks multi-line quoted cells and leaves stray <code>\r</code> characters.</div>
+    <div class="box good"><strong>Right:</strong> Always pass <code>newline=""</code> to <code>path.open(...)</code> and let Python's <code>csv</code> module handle line endings and quoted newlines.</div>
+  </div>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>How do I merge CSV files without uploading them anywhere?</h3>
+  <p>Run a local Python script using <code>csv.DictReader</code> and <code>encoding="utf-8-sig"</code>. Everything runs offline on your machine in seconds.</p>
+  <h3>Why does the first column fail to match after merging CSV files?</h3>
+  <p>A hidden UTF-8 BOM (<code>\ufeff</code>) from Excel changes the first header name. Opening files with <code>utf-8-sig</code> removes it automatically.</p>
+  <h3>What happens when two CSV files have columns in a different order?</h3>
+  <p><code>csv.DictReader</code> maps values by column name rather than index, so columns align cleanly even when fields are reordered or added.</p>
+</section>
+
+<section>
+  <h2>Tools I use</h2>
+  <p>If you want the tested CLI scripts with change logs and exception reports, see the open-source <a href="https://github.com/ljm2002cn/automation-packs">automation-packs repository on GitHub</a>. If you prefer a ready-to-run double-click package for Windows and macOS with zero coding, check out the <a href="https://liujimmy4.gumroad.com/l/python-csv-batch-cleanup">Python CSV Batch Cleanup toolkit on Gumroad</a>.</p>
+</section>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a>
+</footer>
+</div>
+</body>
+</html>

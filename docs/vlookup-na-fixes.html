@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why VLOOKUP returns #N/A (7 real causes and exact fixes)</title>
+<meta name="description" content="Diagnose and fix Excel and Google Sheets VLOOKUP #N/A errors fast. Covers CHAR(160) non-breaking spaces, text-vs-number IDs, missing $ locks, column order, and XLOOKUP.">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/vlookup-na-fixes.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does VLOOKUP return #N/A when the value clearly exists?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The two cells are rarely identical at the character level. The most common hidden culprits are trailing spaces, non-breaking spaces (CHAR(160)) from web exports, a number stored as text on one sheet, or an unlocked table range that shifted when dragged down."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why doesn't TRIM() fix my VLOOKUP #N/A error?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Excel's TRIM() removes regular ASCII spaces (CHAR(32)) but leaves non-breaking spaces (CHAR(160)) untouched. Wrap TRIM with SUBSTITUTE(A2, CHAR(160), \" \") to strip web-exported non-breaking spaces."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I fix VLOOKUP when the return column is to the left of the lookup column?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "VLOOKUP can only search the leftmost column of the table array and return columns to its right. Replace it with XLOOKUP(A2, Sheet2!$B$2:$B$100, Sheet2!$A$2:$A$100) or INDEX/MATCH."
+      }
+    }
+  ]
+}
+</script>
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--bg-ans:#f4f8ff;--bd-ans:#2f6bff}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:48px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.18;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:17px;color:var(--mut);margin:0}
+.ans{background:var(--bg-ans);border-left:4px solid var(--bd-ans);padding:16px 18px;border-radius:8px;margin:24px 0}
+.ans strong{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#1d4ed8;margin-bottom:6px}
+section{padding:26px 0;border-bottom:1px solid var(--line)}
+h2{font-size:22px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cause{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fafbfc}
+.cause h3{margin-top:0}
+a{color:#2f6bff}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Why VLOOKUP returns #N/A (7 real causes)</h1>
+  <p class="lead">A practical checklist for Excel and Google Sheets when you can see the matching value with your own eyes, yet the formula still fails.</p>
+</header>
+
+<div class="ans">
+  <strong>Direct Answer</strong>
+  When VLOOKUP returns <code>#N/A</code> for a value that visibly exists, the lookup cell and table key differ in hidden characters, data types, or range locks. Check for trailing or <code>CHAR(160)</code> spaces, text-vs-number mismatches, missing <code>$</code> range locks, and omitted <code>FALSE</code> exact-match flags—or switch to <code>XLOOKUP</code>.
+</div>
+
+<section>
+  <h2>Why visual inspection lies in spreadsheets</h2>
+  <p>Two cells can look identical in Microsoft Excel or Google Sheets while holding completely different underlying bytes. Whenever you copy-paste data from a browser dashboard, export a CSV from an accounting app, or merge reports from two different teams, spreadsheets preserve subtle formatting differences such as non-breaking spaces, text-formatted digits, and invisible line breaks. Instead of guessing or retyping rows by hand, work through the seven diagnostic checks below in order—each takes less than 15 seconds to verify.</p>
+</section>
+
+<section>
+  <h2>The 7 real causes (Symptom → How to verify → How to fix)</h2>
+
+  <div class="cause">
+    <h3>1. Leading or trailing regular spaces</h3>
+    <p><strong>Symptom:</strong> <code>"SKU-104 "</code> fails to match <code>"SKU-104"</code> even though both cells look identical in the grid.</p>
+    <p><strong>How to verify:</strong> Run <code>=LEN(A2)</code> on your lookup cell and <code>=LEN(Sheet2!A2)</code> on the reference cell. If the lengths differ, hidden spaces are present.</p>
+    <p><strong>How to fix:</strong> Wrap the lookup value in <code>TRIM()</code>, or clean both columns before matching so downstream Pivot Tables and SUMIFS formulas stay consistent too:</p>
+<pre><code>=VLOOKUP(TRIM(A2), Sheet2!$A$2:$D$100, 3, FALSE)</code></pre>
+  </div>
+
+  <div class="cause">
+    <h3>2. Non-breaking spaces (<code>CHAR(160)</code>) from web or ERP exports</h3>
+    <p><strong>Symptom:</strong> You already tried <code>TRIM()</code>, yet <code>=A2=Sheet2!A2</code> still returns <code>FALSE</code>.</p>
+    <p><strong>How to verify:</strong> Check the last character with <code>=CODE(RIGHT(A2,1))</code>. If it returns <code>160</code> instead of <code>32</code>, you have an HTML non-breaking space that <code>TRIM()</code> ignores.</p>
+    <p><strong>How to fix:</strong> Replace <code>CHAR(160)</code> with a normal space before trimming:</p>
+<pre><code>=VLOOKUP(TRIM(SUBSTITUTE(A2, CHAR(160), " ")), Sheet2!$A$2:$D$100, 3, FALSE)</code></pre>
+  </div>
+
+  <div class="cause">
+    <h3>3. Number stored as text vs. real number (or leading zeros)</h3>
+    <p><strong>Symptom:</strong> Numeric IDs like <code>"00123"</code> or <code>"10492"</code> exported from CSVs appear left-aligned with a green triangle and fail to match <code>10492</code>.</p>
+    <p><strong>How to verify:</strong> Run <code>=ISNUMBER(A2)</code> on both sheets. If one returns <code>TRUE</code> and the other returns <code>FALSE</code>, their data types do not match.</p>
+    <p><strong>How to fix:</strong> Convert text IDs to numbers with <code>VALUE()</code>, or force both sides to text when leading zeros matter:</p>
+<pre><code>=IFERROR(VLOOKUP(VALUE(A2), Sheet2!$A$2:$D$100, 3, FALSE), VLOOKUP(TEXT(A2,"0"), Sheet2!$A$2:$D$100, 3, FALSE))</code></pre>
+  </div>
+
+  <div class="cause">
+    <h3>4. Unlocked lookup table range (missing <code>$</code> signs)</h3>
+    <p><strong>Symptom:</strong> The first few rows return valid results, but rows further down return <code>#N/A</code> for keys that sit near the top of the lookup table.</p>
+    <p><strong>How to verify:</strong> Click row 20 and inspect the formula bar—<code>A2:D100</code> silently shifted down to <code>A20:D118</code> when you dragged the fill handle.</p>
+    <p><strong>How to fix:</strong> Lock the lookup range with <code>$</code> signs (press <code>F4</code> on Windows or <code>Cmd+T</code> on Mac):</p>
+<pre><code>=VLOOKUP(A2, Sheet2!$A$2:$D$100, 3, FALSE)</code></pre>
+  </div>
+
+  <div class="cause">
+    <h3>5. Omitted <code>FALSE</code> / <code>0</code> exact-match argument</h3>
+    <p><strong>Symptom:</strong> <code>VLOOKUP(A2, Sheet2!$A$2:$D$100, 3)</code> returns <code>#N/A</code> on unsorted text keys or silently pulls a value from the wrong row.</p>
+    <p><strong>How to verify:</strong> Check whether the fourth argument is missing. By default, Excel assumes approximate match (<code>TRUE</code>), which requires the first column to be sorted alphabetically.</p>
+    <p><strong>How to fix:</strong> Always pass <code>FALSE</code> (or <code>0</code>) as the fourth argument for order IDs, SKUs, and email addresses.</p>
+  </div>
+
+  <div class="cause">
+    <h3>6. Lookup column is not the leftmost column</h3>
+    <p><strong>Symptom:</strong> You want to look up an email in Column C and return the Customer ID in Column A, and VLOOKUP either errors or finds nothing.</p>
+    <p><strong>How to verify:</strong> Confirm whether your return column sits to the left of the column you are searching inside the table array.</p>
+    <p><strong>How to fix:</strong> Switch to <code>XLOOKUP</code> (Excel 365 / Google Sheets) or <code>INDEX/MATCH</code>, neither of which cares about column order:</p>
+<pre><code>=XLOOKUP(A2, Sheet2!$C$2:$C$100, Sheet2!$A$2:$A$100, "Not Found")</code></pre>
+  </div>
+
+  <div class="cause">
+    <h3>7. Hidden line breaks or zero-width characters</h3>
+    <p><strong>Symptom:</strong> Copy-pasted product names or addresses look identical, but <code>LEN()</code> is 1 or 2 characters longer than visible text.</p>
+    <p><strong>How to verify:</strong> Compare <code>=LEN(A2)</code> against <code>=LEN(CLEAN(A2))</code>. Non-printing control characters (ASCII 0–31) inflate length invisibly.</p>
+    <p><strong>How to fix:</strong> Combine <code>TRIM</code>, <code>CLEAN</code>, and <code>SUBSTITUTE(..., CHAR(160), " ")</code>, or scrub the CSV before importing.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Frequently Asked Questions</h2>
+  <h3>Why does VLOOKUP return #N/A when the value exists?</h3>
+  <p>Invisible differences—such as trailing spaces, <code>CHAR(160)</code> non-breaking spaces, text-vs-number types, or an unlocked range—cause exact match to fail.</p>
+  <h3>Why doesn't TRIM() fix my VLOOKUP #N/A error?</h3>
+  <p><code>TRIM()</code> only removes regular ASCII spaces (<code>CHAR(32)</code>), not web-exported non-breaking spaces (<code>CHAR(160)</code>). Combine <code>TRIM(SUBSTITUTE(A2, CHAR(160), " "))</code>.</p>
+  <h3>How do I fix VLOOKUP when the return column is to the left?</h3>
+  <p>Use <code>XLOOKUP</code> or <code>INDEX/MATCH</code>, since <code>VLOOKUP</code> only searches the leftmost column of the table array.</p>
+</section>
+
+<section>
+  <h2>Tools I use</h2>
+  <p>For automated spreadsheet cleanup and deduplication scripts, see our <a href="https://github.com/ljm2002cn/excel-csv-toolkit">open-source excel-csv-toolkit on GitHub</a>. If you want a ready-made Google Sheets auto-summary and daily email report script, check out <a href="https://liujimmy4.gumroad.com/l/google-sheets-auto-report">Google Sheets Auto-Report on Gumroad</a>.</p>
+</section>
+
+<footer>
+  <a href="./">Back to Spreadsheet Automation Packs</a>
+</footer>
+</div>
+</body>
+</html>
