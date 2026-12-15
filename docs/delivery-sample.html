@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet cleanup delivery sample: 3 messy order exports to 1 clean workbook + reconciliation</title>
+<meta name="description" content="A complete, fictional before/after sample of a done-for-you spreadsheet cleanup: 5 messy input files, the exact delivered file list, and every count reported (14 rows in, 1 duplicate removed, 13 rows out, 12 dates normalized, 13 amounts converted, 1 ambiguous date flagged, 1 short payment).">
+<link rel="canonical" href="https://ljm2002cn.github.io/automation-packs/delivery-sample.html">
+<style>
+:root{--ink:#0e1116;--mut:#5b6672;--line:#e6e8eb;--green:#0b6b4f;--red:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:56px 0 20px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+.lead{font-size:18px;color:var(--mut);max-width:720px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+h2{font-size:23px;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 6px}
+pre{background:#0e1116;color:#e6edf3;padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:13px;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cap{color:var(--mut);font-size:14px}
+a{color:#2f6bff}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#f6f8fa}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.ok{color:var(--green);font-weight:600}
+.warn{color:var(--red);font-weight:600}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p><span class="tag">Sample delivery &middot; fictional data</span></p>
+  <h1>Spreadsheet cleanup delivery sample: three messy order exports to one clean workbook + a payment reconciliation</h1>
+  <p class="lead">This is the complete shape of what one done-for-you cleanup job returns. Every number below comes from an actual run on the fictional example files &mdash; not a mock-up. Nothing was uploaded: the work runs locally on the machine with the free <a href="excel-csv-mcp.html">excel-csv-mcp</a> tools.</p>
+</header>
+
+<section>
+  <h2>Before and after</h2>
+  <img src="screenshots/delivery-sample-before-after.png" width="1280" height="900" alt="Before: 5 messy input files. After: orders-clean.xlsx, orders-merged-raw.csv, reconcile.csv, customers-clean.xlsx and summary.md, with the fixed counts.">
+  <p class="cap">Three monthly order exports in three encodings and delimiters, a payment ledger with different column names, and a dirty customer workbook &mdash; in; one clean workbook, a merge trail, a reconciliation report and a summary &mdash; out.</p>
+</section>
+
+<section>
+  <h2>What the customer sent (fictional)</h2>
+  <table>
+    <tr><th>File</th><th>What is messy about it</th></tr>
+    <tr><td><code>01-january.csv</code></td><td>Comma, UTF-8 with BOM; one duplicate order row (RB-1003); stray spaces and a non-breaking space around amounts; text dates like <code>2026/1/5</code> and <code>13.01.2026</code>; one amount <code>1,250.00</code>; one ambiguous <code>01/05/2026</code>.</td></tr>
+    <tr><td><code>02-february.csv</code></td><td>Semicolon delimiter; text dates.</td></tr>
+    <tr><td><code>03-march.csv</code></td><td>Tab delimiter, GB18030 encoding with CJK names; text dates.</td></tr>
+    <tr><td><code>04-payments-ledger.csv</code></td><td>Payment ledger with its own column names (<code>Payment Ref</code>, <code>Order</code>, <code>Paid Amount</code>); one short payment (RB-1010 paid 500.30 on a 512.30 order); one payment for an order that is not in any export (RB-1099).</td></tr>
+    <tr><td><code>05-customers-dirty.xlsx</code></td><td>Spaces and NBSP in names; text dates in three formats; text-stored lifetime values with thousands separators; one ambiguous date.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>What was delivered</h2>
+  <table>
+    <tr><th>File</th><th>What it is</th></tr>
+    <tr><td><code>orders-clean.xlsx</code></td><td>The merged, de-duplicated, cleaned order table: 13 rows, one sheet, <code>source_file</code> kept on every row.</td></tr>
+    <tr><td><code>orders-merged-raw.csv</code></td><td>Merge trail before cleaning &mdash; kept so every step can be audited.</td></tr>
+    <tr><td><code>reconcile.csv</code></td><td>Orders vs payments by <code>Order ID</code>: columns <code>key, status, column, left_value, right_value</code>.</td></tr>
+    <tr><td><code>customers-clean.xlsx</code></td><td>The second workbook cleaned under the same rules.</td></tr>
+    <tr><td><code>US-0001-summary.md</code></td><td>Buyer-facing one-pager: every count, the ambiguous date to confirm, and the checks run before sending.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Every count from the run</h2>
+  <h3>1. Merge and de-duplicate</h3>
+  <table>
+    <tr><th>Measure</th><th class="num">Value</th></tr>
+    <tr><td>Files merged</td><td class="num">3 (01-january, 02-february, 03-march)</td></tr>
+    <tr><td>Rows read</td><td class="num">14</td></tr>
+    <tr><td>Duplicate rows removed (key <code>Order ID</code>, keep first)</td><td class="num">1</td></tr>
+    <tr><td>Rows delivered</td><td class="num">13</td></tr>
+    <tr><td>Text cells with stray spaces / NBSP in the inputs</td><td class="num">2</td></tr>
+  </table>
+  <h3>2. Clean-up (<code>orders-clean.xlsx</code>)</h3>
+  <table>
+    <tr><th>Measure</th><th class="num">Value</th></tr>
+    <tr><td>Text dates rewritten as <code>YYYY-MM-DD</code></td><td class="num">12</td></tr>
+    <tr><td>Text-stored amounts converted to real numbers</td><td class="num">13</td></tr>
+    <tr><td>Ambiguous dates left unchanged and flagged (RB-1006, <code>01/05/2026</code> &mdash; Jan or May?)</td><td class="num">1</td></tr>
+  </table>
+  <h3>2b. Extra workbook (<code>customers-clean.xlsx</code>)</h3>
+  <table>
+    <tr><th>Measure</th><th class="num">Value</th></tr>
+    <tr><td>Cells trimmed</td><td class="num">2</td></tr>
+    <tr><td>Dates normalized</td><td class="num">4</td></tr>
+    <tr><td>Numbers converted</td><td class="num">5</td></tr>
+    <tr><td>Ambiguous dates flagged</td><td class="num">1</td></tr>
+  </table>
+  <h3>3. Reconciliation (orders vs payments ledger)</h3>
+  <table>
+    <tr><th>Measure</th><th class="num">Value</th></tr>
+    <tr><td>Keys matched</td><td class="num">5</td></tr>
+    <tr><td>Orders with no payment row</td><td class="num">8</td></tr>
+    <tr><td>Payment rows with no matching order</td><td class="num">1 (RB-1099)</td></tr>
+    <tr><td>Amount mismatches</td><td class="num">1 (RB-1010: 512.3 vs 500.3, difference &minus;12.00)</td></tr>
+    <tr><td>Total absolute amount difference</td><td class="num">12.00</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Checks run before delivery</h2>
+  <ul>
+    <li class="ok">PASS &mdash; Merged row count matches the report (13)</li>
+    <li class="ok">PASS &mdash; No duplicate keys remain after merge</li>
+    <li class="ok">PASS &mdash; Amount column is fully numeric</li>
+    <li class="ok">PASS &mdash; Ambiguous dates are listed, not guessed</li>
+    <li class="ok">PASS &mdash; Reconcile report written</li>
+  </ul>
+  <p class="cap">A sample, not an offer or a result for your file. All names, emails, order IDs and amounts above are fictional.</p>
+</section>
+
+<footer>
+  <p><a href="./">&larr; Back to Spreadsheet Automation Packs</a> &middot; Related: <a href="excel-cleanup-service-guide.html">what a good Excel cleanup deliverable contains</a>, <a href="excel-csv-mcp.html">excel-csv-mcp local server</a>.</p>
+  <p>The tools behind this run are free and MIT: <a href="https://ljm2002cn.github.io/excel-csv-mcp/">ljm2002cn.github.io/excel-csv-mcp</a>.</p>
+</footer>
+</div>
+</body>
+</html>
